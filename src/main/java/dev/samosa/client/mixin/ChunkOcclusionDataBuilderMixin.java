@@ -1,0 +1,24 @@
+package dev.samosa.client.mixin;
+
+import dev.samosa.client.SamosaClient;
+import dev.samosa.client.event.render.OcclusionGraphEvent;
+import net.minecraft.client.render.chunk.ChunkOcclusionDataBuilder;
+import net.minecraft.util.math.BlockPos;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(ChunkOcclusionDataBuilder.class)
+public abstract class ChunkOcclusionDataBuilderMixin {
+    @Inject(method = "markClosed", at = @At("HEAD"), cancellable = true)
+    private void onMarkClosedHead(BlockPos position, CallbackInfo callback) {
+        if (!SamosaClient.eventsDisabled) {
+            OcclusionGraphEvent event = new OcclusionGraphEvent();
+            event.post();
+            if (event.cancelled) {
+                callback.cancel();
+            }
+        }
+    }
+}

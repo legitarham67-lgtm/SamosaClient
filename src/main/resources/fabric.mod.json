@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "samosa",
+  "version": "2.0.0",
+  "name": "Samosa",
+  "description": "Samosa — a warm, hand-crafted singleplayer Fabric client, revamped from Echo.",
+  "authors": [
+    "Samosa Team",
+    "Based on Echo by Lorex & Joy"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "dev.samosa.client.PreLaunch"
+    ],
+    "main": [
+      "dev.samosa.client.init.Initializer"
+    ]
+  },
+  "mixins": [
+    "samosa.mixins.json",
+    "samosa-render.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "1.21.11",
+    "fabricloader": ">=0.19.3",
+    "fabric-api": ">=0.141.6+1.21.11",
+    "java": ">=21"
+  },
+  "icon": "SamosaLogo.png"
+}
