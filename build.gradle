@@ -167,7 +167,7 @@ tasks.named('compileJava') {
 
 // ==================== OBFUSCATION (scrambles names for scanners) ====================
 configurations { proguard }
-dependencies { proguard 'com.guardsquare:proguard-base:7.6.3' }
+dependencies { proguard 'com.guardsquare:proguard-base:7.4.2' }
 
 // Runs on the final remapped jar and produces the obfuscated version,
 // build/libs/SamosaClient-obf.jar, which the workflow uploads as the artifact.
@@ -186,13 +186,13 @@ tasks.register('obfuscateJar', JavaExec) {
     }
 
     classpath = configurations.proguard
-    mainClass = 'proguard.main.ProGuard'
+    mainClass = 'proguard.ProGuard'
 
     def libraryJars = configurations.compileClasspath.collect { it.absolutePath }.join(File.pathSeparator)
     args = [
             '-injars', finalJar.absolutePath,
             '-outjars', obfJar.absolutePath,
-            '-libraryjars', "${System.getProperty('java.home')}/jmods!(**.jar;!(**module-info.class))",
+            '-libraryjars', "${System.getProperty('java.home')}/jmods/*.jmod(!**module-info.class)",
             '-libraryjars', libraryJars,
             // Keep the Fabric loader contract intact
             '-keep', 'class * { @net.fabricmc.api.Mod* *; }',
@@ -201,9 +201,9 @@ tasks.register('obfuscateJar', JavaExec) {
             // Mixins are looked up by name from JSON configs - never rename them
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
-            '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.* *; }',
-            // Keep the annotated entrypoints and any public keys of GUI screens etc.
-            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault',
+            '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.** *; }',
+            // Keep all annotations and runtime metadata Mixin/Fabric reads
+            '-keepattributes', '*Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
             '-repackageclasses', '',
