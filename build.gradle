@@ -15,8 +15,6 @@ description = 'Samosa - a warm, hand-crafted singleplayer Fabric client'
 
 base { archivesName = 'SamosaClient' }
 
-// Loom finalizes archive names in its own afterEvaluate, so the version suffix
-// is stripped after that runs: the release artifact is build/libs/SamosaClient.jar.
 afterEvaluate {
     tasks.withType(Jar).configureEach { archiveVersion = '' }
     tasks.matching { it.name == 'remapJar' }.configureEach {
@@ -45,21 +43,16 @@ allprojects {
     }
 }
 
-// Every module's output lands inside the single root build/ tree, so one
-// build directory exists and one `gradle clean` removes the whole thing.
 subprojects { sub ->
     sub.layout.buildDirectory = rootProject.layout.buildDirectory.dir("modules/${sub.name}")
 }
 
 java {
-    // Follow whichever JDK 21+ is already running Gradle so no toolchain download
-    // is needed. Bytecode still targets Java 21 through options.release below.
     toolchain { languageVersion = JavaLanguageVersion.of(JavaVersion.current().majorVersion) }
     withSourcesJar()
 }
 
 loom {
-    // Source and resources are named Yarn. Loom alone performs ordinary release remapping.
     runs {
         client { runDir = 'run' }
     }
@@ -71,13 +64,10 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     compileOnly 'net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7'
-    // Loader 0.19.3 embeds and declares 0.5.4 in fabric-installer.json.
     implementation 'io.github.llamalad7:mixinextras-fabric:0.5.4'
     annotationProcessor 'io.github.llamalad7:mixinextras-fabric:0.5.4'
     compileOnly 'org.jetbrains:annotations:26.0.2'
 
-    // These ordinary source projects package only public upstream library code
-    // plus their seven readable patches. No recovered application JAR is involved.
     implementation project(':libs:jsvg')
     implementation project(':libs:rhino')
     include project(':libs:jsvg')
@@ -89,8 +79,6 @@ dependencies {
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
 
-    // Public versions observed in the reference's resolved classpath. Minecraft's
-    // own libraries remain launcher-provided; these are compilation dependencies.
     compileOnly 'com.github.oshi:oshi-core:6.9.0'
     compileOnly 'com.google.code.gson:gson:2.13.2'
     compileOnly 'com.google.guava:guava:33.5.0-jre'
@@ -108,8 +96,6 @@ dependencies {
     compileOnly 'io.netty:netty-buffer:4.2.7.Final'
     compileOnly 'io.netty:netty-transport:4.2.7.Final'
     compileOnly 'io.netty:netty-codec-http:4.2.7.Final'
-    // Retain the remaining public compile-time APIs from the 111-entry reference
-    // inventory as explicit versions, even when the foundation probe does not use them.
     compileOnly 'biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0'
     compileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.6'
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.20'
@@ -118,7 +104,7 @@ dependencies {
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:1.8.20'
     compileOnly 'org.osgi:org.osgi.annotation.bundle:2.0.0'
     compileOnly 'org.osgi:org.osgi.annotation.versioning:1.1.2'
-    compileOnly 'org.osgi:org.osgi.resource:1.0.0'
+    compileOnly 'org.osgi:org.osgi.resource:2.0.0'
     compileOnly 'org.osgi:org.osgi.service.serviceloader:1.0.0'
     ['lwjgl', 'lwjgl-glfw', 'lwjgl-openal', 'lwjgl-opengl', 'lwjgl-stb',
      'lwjgl-vulkan', 'lwjgl-vma', 'lwjgl-sdl', 'lwjgl-shaderc',
@@ -127,8 +113,6 @@ dependencies {
     }
 }
 
-// The patch projects publish complete dependency JARs, while their classes
-// directories contain only the seven edits. Select the JAR variant explicitly.
 configurations.named('compileClasspath') {
     attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
             objects.named(LibraryElements, LibraryElements.JAR))
@@ -167,10 +151,8 @@ tasks.named('compileJava') {
 
 // ==================== OBFUSCATION (scrambles names for scanners) ====================
 configurations { proguard }
-dependencies { proguard 'com.guardsquare:proguard-base:7.4.2' }
+dependencies { proguard 'com.guardsquare:proguard-base:7.6.3' }
 
-// Runs on the final remapped jar and produces the obfuscated version,
-// build/libs/SamosaClient-obf.jar, which the workflow uploads as the artifact.
 tasks.register('obfuscateJar', JavaExec) {
     dependsOn tasks.named('remapJar')
     group = 'build'
@@ -187,43 +169,45 @@ tasks.register('obfuscateJar', JavaExec) {
 
     classpath = configurations.proguard
     mainClass = 'proguard.ProGuard'
+    jvmArgs '-Xmx2G'
 
-    // ProGuard does not expand *.jmod globs, so list the JDK's jmod files explicitly.
-    def jmodsArgs = []
-    def jmodsDir = new File(System.getProperty('java.home'), 'jmods')
-    def jmodFiles = jmodsDir.listFiles()
-    if (jmodFiles != null) {
-        jmodFiles.findAll { it.name.endsWith('.jmod') }.sort { it.name }.each { jmod ->
-            jmodsArgs << '-libraryjars'
-            jmodsArgs << "${jmod.absolutePath}(!**.jar;!module-info.class)"
-        }
-    }
-    def libraryJars = configurations.compileClasspath.collect { it.absolutePath }.join(File.pathSeparator)
-    jmodsArgs << '-libraryjars' << libraryJars
+    // Collect the Minecraft + Fabric + other external jars from the compile
+    // classpath so ProGuard knows which methods OVERRIDE library methods and
+    // must keep their original names/signatures. Your own classes (dev.samosa.**)
+    // and the bundled jsvg/rhino libs are excluded - they stay obfuscated.
+    def libJars = configurations.compileClasspath.collect { it.absolutePath } -
+                  configurations.compileClasspath
+                  .filter { it.path.contains('jsvg') || it.path.contains('rhino') }
+                  .collect { it.absolutePath }
 
     args = [
             '-injars', finalJar.absolutePath,
-            '-outjars', obfJar.absolutePath
-    ] + jmodsArgs + [
-            // Keep the whole event system intact - annotations + enums + reflection
-            '-keep', 'class dev.samosa.client.event.** { *; }',
-            // Never rename annotation types or their default values
-            '-keep', '@interface * { *; }',
-            // Enum constants must keep their names (annotation defaults use Enum.valueOf)
-            '-keepclassmembers', 'enum * { *; }',
+            '-outjars', obfJar.absolutePath,
+            '-libraryjars', "${System.getProperty('java.home')}/jmods!(**.jar;!(**module-info.class))",
+            // FIX for AbstractMethodError: feed Minecraft/Fabric jars as libraries
+            '-libraryjars', libJars.join(File.pathSeparator),
+
             // Keep the Fabric loader contract intact
             '-keep', 'class * { @net.fabricmc.api.Mod* *; }',
             '-keep', 'class * implements net.fabricmc.api.** { *; }',
             '-keep', 'class * implements net.fabricmc.loader.api.** { *; }',
+
             // Mixins are looked up by name from JSON configs - never rename them
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
-            '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.** *; }',
-            '-keepattributes', '*Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable',
+            '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.* *; }',
+
+            // FIX for AnnotationFormatError: annotations + enums keep their structure
+            '-keep', 'class dev.samosa.client.event.** { *; }',
+            '-keep', '@interface * { *; }',
+            '-keep', 'enum * { *; }',
+
+            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
             '-repackageclasses', '',
             '-allowaccessmodification',
+            '-overloadaggressively',
             '-adaptclassstrings'
     ]
 }
