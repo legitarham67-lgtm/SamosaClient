@@ -27,15 +27,15 @@ jobs:
       - name: Build
         run: ./gradlew build --dependency-verification=off --stacktrace --no-daemon
 
-      - name: Upload jar artifact (every build)
+      - name: Upload obfuscated jar artifact (every build)
         uses: actions/upload-artifact@v4
         with:
           name: SamosaClient
-          path: build/libs/SamosaClient.jar
+          path: build/libs/SamosaClient-obf.jar
           if-no-files-found: error
 
       - name: Release on version tags
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/SamosaClient.jar
+          files: build/libs/SamosaClient-obf.jar
