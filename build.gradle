@@ -188,12 +188,23 @@ tasks.register('obfuscateJar', JavaExec) {
     classpath = configurations.proguard
     mainClass = 'proguard.ProGuard'
 
+    // ProGuard does not expand *.jmod globs, so list the JDK's jmod files explicitly.
+    def jmodsArgs = []
+    def jmodsDir = new File(System.getProperty('java.home'), 'jmods')
+    def jmodFiles = jmodsDir.listFiles()
+    if (jmodFiles != null) {
+        jmodFiles.findAll { it.name.endsWith('.jmod') }.sort { it.name }.each { jmod ->
+            jmodsArgs << '-libraryjars'
+            jmodsArgs << "${jmod.absolutePath}(!**.jar;!module-info.class)"
+        }
+    }
     def libraryJars = configurations.compileClasspath.collect { it.absolutePath }.join(File.pathSeparator)
+    jmodsArgs << '-libraryjars' << libraryJars
+
     args = [
             '-injars', finalJar.absolutePath,
-            '-outjars', obfJar.absolutePath,
-            '-libraryjars', "${System.getProperty('java.home')}/jmods/*.jmod(!**module-info.class)",
-            '-libraryjars', libraryJars,
+            '-outjars', obfJar.absolutePath
+    ] + jmodsArgs + [
             // Keep the Fabric loader contract intact
             '-keep', 'class * { @net.fabricmc.api.Mod* *; }',
             '-keep', 'class * implements net.fabricmc.api.** { *; }',
@@ -202,7 +213,7 @@ tasks.register('obfuscateJar', JavaExec) {
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
             '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.** *; }',
-            // Keep all annotations and runtime metadata Mixin/Fabric reads
+            // Keep everything Mixin/Fabric reads at runtime (annotations are kept)
             '-keepattributes', '*Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
