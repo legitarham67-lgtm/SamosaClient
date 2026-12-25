@@ -203,7 +203,9 @@ tasks.register('obfuscateJar', JavaExec) {
             '-keep', '@interface * { *; }',
             '-keep', 'enum * { *; }',
 
-            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault',
+            // RuntimeInvisibleAnnotations preserves @Mixin (classfile retention)
+            // so the mixin loader still sees it after obfuscation
+            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
             '-repackageclasses', '',
