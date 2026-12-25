@@ -104,7 +104,7 @@ dependencies {
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:1.8.20'
     compileOnly 'org.osgi:org.osgi.annotation.bundle:2.0.0'
     compileOnly 'org.osgi:org.osgi.annotation.versioning:1.1.2'
-    compileOnly 'org.osgi:org.osgi.resource:2.0.0'
+    compileOnly 'org.osgi:org.osgi.resource:1.1.2'
     compileOnly 'org.osgi:org.osgi.service.serviceloader:1.0.0'
     ['lwjgl', 'lwjgl-glfw', 'lwjgl-openal', 'lwjgl-opengl', 'lwjgl-stb',
      'lwjgl-vulkan', 'lwjgl-vma', 'lwjgl-sdl', 'lwjgl-shaderc',
@@ -171,20 +171,15 @@ tasks.register('obfuscateJar', JavaExec) {
     mainClass = 'proguard.ProGuard'
     jvmArgs '-Xmx2G'
 
-    // Collect the Minecraft + Fabric + other external jars from the compile
-    // classpath so ProGuard knows which methods OVERRIDE library methods and
-    // must keep their original names/signatures. Your own classes (dev.samosa.**)
-    // and the bundled jsvg/rhino libs are excluded - they stay obfuscated.
-    def libJars = configurations.compileClasspath.collect { it.absolutePath } -
-                  configurations.compileClasspath
-                  .filter { it.path.contains('jsvg') || it.path.contains('rhino') }
-                  .collect { it.absolutePath }
+    // Minecraft + Fabric + other external jars go to ProGuard as libraries so
+    // it keeps every method that OVERRIDES a library method (fixes the
+    // AbstractMethodError renderer crash). Your own classes stay obfuscated.
+    def libJars = configurations.compileClasspath.collect { it.absolutePath }
 
     args = [
             '-injars', finalJar.absolutePath,
             '-outjars', obfJar.absolutePath,
             '-libraryjars', "${System.getProperty('java.home')}/jmods!(**.jar;!(**module-info.class))",
-            // FIX for AbstractMethodError: feed Minecraft/Fabric jars as libraries
             '-libraryjars', libJars.join(File.pathSeparator),
 
             // Keep the Fabric loader contract intact
@@ -197,7 +192,7 @@ tasks.register('obfuscateJar', JavaExec) {
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
             '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.* *; }',
 
-            // FIX for AnnotationFormatError: annotations + enums keep their structure
+            // Annotations + enums keep their structure (fixes AnnotationFormatError)
             '-keep', 'class dev.samosa.client.event.** { *; }',
             '-keep', '@interface * { *; }',
             '-keep', 'enum * { *; }',
