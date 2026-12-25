@@ -25,7 +25,7 @@ jobs:
           cache-read-only: false
 
       - name: Build
-        run: ./gradlew build --dependency-verification=off --stacktrace --no-daemon
+        run: bash gradlew build --dependency-verification=off --stacktrace --no-daemon
 
       - name: Upload obfuscated jar artifact (every build)
         uses: actions/upload-artifact@v4
