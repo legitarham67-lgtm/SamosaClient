@@ -167,14 +167,14 @@ tasks.named('compileJava') {
 
 // ==================== OBFUSCATION (scrambles names for scanners) ====================
 configurations { proguard }
-dependencies { proguard 'com.guardsquare:proguard-base:7.4.2' }
+dependencies { proguard 'com.guardsquare:proguard-base:7.6.3' }
 
-// Runs on the final remapped jar and replaces it with the obfuscated version,
-// so build/libs/SamosaClient.jar (the workflow artifact) is the scrambled one.
+// Runs on the final remapped jar and produces the obfuscated version,
+// build/libs/SamosaClient-obf.jar, which the workflow uploads as the artifact.
 tasks.register('obfuscateJar', JavaExec) {
     dependsOn tasks.named('remapJar')
     group = 'build'
-    description = 'Obfuscates the final remapped jar in place with ProGuard'
+    description = 'Obfuscates the final remapped jar with ProGuard'
 
     def finalJar = file("${layout.buildDirectory.get()}/libs/SamosaClient.jar")
     def obfJar   = file("${layout.buildDirectory.get()}/libs/SamosaClient-obf.jar")
