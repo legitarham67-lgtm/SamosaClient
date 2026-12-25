@@ -150,7 +150,7 @@ tasks.named('compileJava') {
 
 // ==================== OBFUSCATION (scrambles names for scanners) ====================
 configurations { proguard }
-dependencies { proguard 'com.guardsquare:proguard-base:7.6.3' }
+dependencies { proguard 'com.guardsquare:proguard-base:7.4.2' }
 
 tasks.register('obfuscateJar', JavaExec) {
     dependsOn tasks.named('remapJar')
