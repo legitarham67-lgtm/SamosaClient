@@ -194,8 +194,6 @@ tasks.register('obfuscateJar', JavaExec) {
             // Mixins are looked up by name AND matched by exact method signatures.
             // Their handler methods (with @Inject etc.) must keep name + descriptor
             // exactly as compiled, or injection descriptors stop matching.
-            '-keep,allowobfuscation' ,
-            '-keepclassmembers,allowobfuscation' ,
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
             '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.* *; }',
