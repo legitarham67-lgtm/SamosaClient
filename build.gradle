@@ -175,10 +175,17 @@ tasks.register('obfuscateJar', JavaExec) {
     // AbstractMethodError renderer crash). Your own classes stay obfuscated.
     def libJars = configurations.compileClasspath.collect { it.absolutePath }
 
+    // List the JDK's .jmod files explicitly - ProGuard 7.4.2 rejects wildcard
+    // jmod syntax, so we build the library list in Groovy instead.
+    def jmods = (new File(System.getProperty('java.home'), 'jmods').listFiles() ?: new File[0])
+            .findAll { it.name.endsWith('.jmod') }
+            .collect { it.absolutePath }
+            .join(File.pathSeparator)
+
     args = [
             '-injars', finalJar.absolutePath,
             '-outjars', obfJar.absolutePath,
-            '-libraryjars', "${System.getProperty('java.home')}/jmods!(**.jar;!(**module-info.class))",
+            '-libraryjars', jmods,
             '-libraryjars', libJars.join(File.pathSeparator),
 
             // Keep the Fabric loader contract intact
