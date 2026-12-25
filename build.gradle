@@ -104,7 +104,6 @@ dependencies {
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:1.8.20'
     compileOnly 'org.osgi:org.osgi.annotation.bundle:2.0.0'
     compileOnly 'org.osgi:org.osgi.annotation.versioning:1.1.2'
-    compileOnly 'org.osgi:org.osgi.resource:1.1.2'
     compileOnly 'org.osgi:org.osgi.service.serviceloader:1.0.0'
     ['lwjgl', 'lwjgl-glfw', 'lwjgl-openal', 'lwjgl-opengl', 'lwjgl-stb',
      'lwjgl-vulkan', 'lwjgl-vma', 'lwjgl-sdl', 'lwjgl-shaderc',
