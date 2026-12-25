@@ -205,6 +205,12 @@ tasks.register('obfuscateJar', JavaExec) {
             '-injars', finalJar.absolutePath,
             '-outjars', obfJar.absolutePath
     ] + jmodsArgs + [
+            // Keep the whole event system intact - annotations + enums + reflection
+            '-keep', 'class dev.samosa.client.event.** { *; }',
+            // Never rename annotation types or their default values
+            '-keep', '@interface * { *; }',
+            // Enum constants must keep their names (annotation defaults use Enum.valueOf)
+            '-keepclassmembers', 'enum * { *; }',
             // Keep the Fabric loader contract intact
             '-keep', 'class * { @net.fabricmc.api.Mod* *; }',
             '-keep', 'class * implements net.fabricmc.api.** { *; }',
@@ -213,13 +219,11 @@ tasks.register('obfuscateJar', JavaExec) {
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
             '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.** *; }',
-            // Keep everything Mixin/Fabric reads at runtime (annotations are kept)
             '-keepattributes', '*Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
             '-repackageclasses', '',
             '-allowaccessmodification',
-            '-overloadaggressively',
             '-adaptclassstrings'
     ]
 }
