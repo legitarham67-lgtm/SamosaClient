@@ -171,12 +171,10 @@ tasks.register('obfuscateJar', JavaExec) {
     jvmArgs '-Xmx2G'
 
     // Minecraft + Fabric + other external jars go to ProGuard as libraries so
-    // it keeps every method that OVERRIDES a library method (fixes the
-    // AbstractMethodError renderer crash). Your own classes stay obfuscated.
+    // it keeps every method that OVERRIDES a library method.
     def libJars = configurations.compileClasspath.collect { it.absolutePath }
 
-    // List the JDK's .jmod files explicitly - ProGuard 7.4.2 rejects wildcard
-    // jmod syntax, so we build the library list in Groovy instead.
+    // List the JDK's .jmod files explicitly - ProGuard 7.4.2 rejects wildcard jmod syntax.
     def jmods = (new File(System.getProperty('java.home'), 'jmods').listFiles() ?: new File[0])
             .findAll { it.name.endsWith('.jmod') }
             .collect { it.absolutePath }
@@ -193,24 +191,29 @@ tasks.register('obfuscateJar', JavaExec) {
             '-keep', 'class * implements net.fabricmc.api.** { *; }',
             '-keep', 'class * implements net.fabricmc.loader.api.** { *; }',
 
-            // Mixins are looked up by name from JSON configs - never rename them
+            // Mixins are looked up by name AND matched by exact method signatures.
+            // Their handler methods (with @Inject etc.) must keep name + descriptor
+            // exactly as compiled, or injection descriptors stop matching.
+            '-keep,allowobfuscation' ,
+            '-keepclassmembers,allowobfuscation' ,
             '-keep', 'class **.mixin.** { *; }',
             '-keep', '@org.spongepowered.asm.mixin.Mixin class * { *; }',
             '-keepclassmembers', 'class ** { @org.spongepowered.asm.mixin.* *; }',
 
-            // Annotations + enums keep their structure (fixes AnnotationFormatError)
+            // Annotations + enums keep their structure
             '-keep', 'class dev.samosa.client.event.** { *; }',
             '-keep', '@interface * { *; }',
             '-keep', 'enum * { *; }',
 
-            // RuntimeInvisibleAnnotations preserves @Mixin (classfile retention)
-            // so the mixin loader still sees it after obfuscation
-            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault',
+            // Local variable + parameter info is REQUIRED for @Inject(local/capture)
+            // handlers - without it injection descriptors mismatch (Matrix4f crash).
+            '-keepattributes', 'Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault,LocalVariableTable,LocalVariableTypeTable,MethodParameters',
             '-dontwarn', '**',
             '-dontshrink', '-dontoptimize',
             '-repackageclasses', '',
             '-allowaccessmodification',
-            '-overloadaggressively',
+            // NOTE: -overloadaggressively removed - it merged mixin handler methods
+            // and broke @Inject descriptor matching.
             '-adaptclassstrings'
     ]
 }
